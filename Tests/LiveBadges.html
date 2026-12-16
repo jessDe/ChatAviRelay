@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>VRCX Friends sidebar live badge test</title>
+<div class="relative w-full box-border" id="sidebar"></div>
+<div class="current-instance-table">
+  <table>
+    <thead><tr><th>Note</th><th><button>Display name</button></th><th><button>Rank</button></th></tr></thead>
+    <tbody>
+      <tr><td><span>Aster</span></td><td><span id="table-name">Aster</span></td><td><span class="name">Trusted</span></td></tr>
+    </tbody>
+  </table>
+</div>
+<span class="font-bold cursor-pointer flex flex-wrap" id="profile" title="Cedar">Cedar</span>
+<output id="result">Running</output>
+<script>
+const users = new Map([
+    ["a", { displayName: "Aster", bioLinks: ["https://twitch.tv/stream"] }],
+    ["b", { displayName: "Birch", note: "twitch.tv/stream" }],
+    ["c", { displayName: "Cedar", bioLinks: [] }],
+    ["d", { displayName: "Dahlia", bioLinks: ["https://twitch.tv/offline"] }]
+]);
+const lobby = { location: "test", playerList: new Map([["a", users.get("a")]]) };
+const friends = new Map([...users].map(([id, ref]) => [id, { id, ref, state: "online" }]));
+friends.get("b").$nickName = "Birb";
+friends.get("c").state = "offline";
+window.database = { async getAllUserProfiles() { return [{ userId: "c", bioLinks: ["https://linktr.ee/cedar"] }]; } };
+for (const [i, label] of ["Aster", "Birch (Birb) ", "Cedar ⭐", "Dahlia", "Aster"].entries()) {
+    const row = document.createElement("div");
+    row.dataset.index = i;
+    row.innerHTML = '<div class="relative isolate box-border flex items-center cursor-pointer">' +
+        '<div class="flex-1 overflow-hidden h-9 flex flex-col justify-between">' +
+        '<span class="block truncate font-medium leading-[18px]"></span><span class="extra">Private</span></div></div>';
+    row.querySelector("span").textContent = label;
+    row.querySelector("span").id = "friend" + i;
+    sidebar.appendChild(row);
+}
+window.$pinia = {
+    game: { isGameRunning: true }, location: { lastLocation: lobby }, vrcx: { ipcEvent() {} },
+    friend: { friends },
+    user: { currentUser: { id: "self" }, cachedUsers: users, cachedProfiles: new Map([["a", users.get("a")]]),
+        userDialog: { visible: true, id: "c", ref: users.get("c") } }
+};
+const decode = window.atob.bind(window);
+window.atob = value => value === "__CHATAVI_KEY__" ? "\0".repeat(32) : decode(value);
+let snapshot;
+window.AppApi = {
+    async SendIpc(type, data) {
+        const [nonce, blob] = data.split(".");
+        const raw = Uint8Array.from(atob(blob), ch => ch.charCodeAt(0));
+        const key = await crypto.subtle.importKey("raw", new Uint8Array(32), "AES-GCM", false, ["decrypt"]);
+        const json = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12),
+            additionalData: new TextEncoder().encode(nonce) }, key, raw.slice(12));
+        snapshot = JSON.parse(new TextDecoder().decode(json));
+    }
+};
+</script>
+<script src="../Core/Vrcx/VrcxBridge.js"></script>
+<script>
+async function scan(sidebar = true, Platforms) {
+    snapshot = null;
+    await $pinia.vrcx.ipcEvent(JSON.stringify({ Type: "ChatAvi.Lobby.v1", Nonce: "B".repeat(32), Notes: true,
+        Sidebar: sidebar || undefined, Platforms }));
+    return snapshot.badgeToken;
+}
+function setLive(Token, Channels, Pages, PagePlatforms) {
+    $pinia.vrcx.ipcEvent(JSON.stringify({ Type: "ChatAvi.Live.v1", Token, Channels, Pages, PagePlatforms }));
+}
+function expect(ids) {
+    const marked = [...document.querySelectorAll("[data-chatavi-live]")];
+    if (marked.map(el => el.id).sort().join() !== ids.sort().join()) throw Error("Unexpected marked users " + marked.map(el => el.id));
+    for (const el of marked) {
+        const style = getComputedStyle(el, "::before");
+        if (style.content !== '"[LIVE]"' || style.color !== "rgb(255, 65, 75)") throw Error("Incorrect label");
+    }
+}
+function expectIcons(el, names) {
+    if (el.getAttribute("data-chatavi-live") !== names) throw Error(el.id + " has wrong platforms");
+    const style = getComputedStyle(el, "::before");
+    const count = (style.backgroundImage.match(/data:image\/png;base64/g) ?? []).length;
+    if (count !== (names ? names.split(" ").length : 0)) throw Error(el.id + " missing icon artwork");
+}
+async function test() {
+    await scan(false);
+    if (snapshot.sidebarChannels || snapshot.badgeToken) throw Error("Sidebar disabled");
+    await scan();
+    const token = await scan();
+    if (snapshot.channels.join() !== "stream" || snapshot.sidebarPages.join() !== "linktr.ee/cedar")
+        throw Error("Sidebar and lobby mixed");
+    setLive("unrecognized", [0], [0]);
+    expect([]);
+    setLive(token, [snapshot.sidebarChannels.indexOf("stream")], [0]);
+    expect(["friend0", "friend1", "friend2", "friend4"]);
+    expectIcons(friend0, "Twitch");
+    expectIcons(friend2, ""); // Legacy profile page response
+    friend0.textContent = "Dahlia";
+    sidebar.prepend(friend4.closest("[data-index]"));
+    $pinia.game.isGameRunning = false;
+    await Promise.resolve();
+    expect(["friend1", "friend2", "friend4"]);
+    setLive(await scan(), [], []);
+    if (snapshot.state !== "idle" || snapshot.channels.length !== 0) throw Error("No lobby expected");
+    expect([]);
+    const next = await scan();
+    setLive(next, [], [0]);
+    expect(["friend2"]);
+    setLive(next, [], []);
+    expect([]);
+    setLive(await scan(), [], [0]);
+    const platforms = "Twitch,YouTube,Kick,TikTok,Fansly";
+    users.get("a").bioLinks.push("kick.com/aster", "kick.com/second", "youtube.com/@aster", "fansly.com/aster");
+    users.get("b").note += " tiktok.com/@birch/live";
+    const mixed = await scan(true, platforms);
+    const index = key => snapshot.sidebarChannels.indexOf(key);
+    setLive(mixed, ["stream", "Kick:aster", "Kick:second", "TikTok:@birch", "YouTube:@aster"].map(index),
+        [0], [["Fansly", "YouTube", "TikTok"]]);
+    expect(["friend1", "friend2", "friend4"]);
+    expectIcons(friend4, "Twitch YouTube Kick");
+    expectIcons(friend1, "Twitch TikTok");
+    expectIcons(friend2, "YouTube TikTok Fansly");
+    if (friend4.textContent !== "Aster") throw Error("Display name changed");
+    const changed = await scan(true, platforms);
+    setLive(changed, [index("Kick:aster")], []);
+    expect(["friend4"]);
+    expectIcons(friend4, "Kick");
+    friend4.textContent = "Cedar ⭐";
+    await Promise.resolve();
+    expect([]);
+    setLive(await scan(true, platforms), [], [0], [["Twitch"]]);
+    expect(["friend2", "friend4"]);
+    expectIcons(friend4, "Twitch");
+    Date.now = () => Number.MAX_SAFE_INTEGER;
+    await new Promise(resolve => setTimeout(resolve, 900));
+    expect([]);
+    return "Passed";
+}
+test().then(text => result.value = text, error => result.value = String(error));
+</script>

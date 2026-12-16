@@ -1,0 +1,82 @@
+name: Windows relay
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  ASSET: ChatAvi-Relay-win-x64.zip
+  RELAY_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Test relay
+        run: dotnet test Tests/RelayTests.csproj -c Release
+      - name: Publish standalone WinUI executable
+        shell: pwsh
+        run: >-
+          dotnet publish ChatRelay.csproj -c Release -p:PublishSingleFile=true
+          "-p:RelayRepository=$env:GITHUB_REPOSITORY" "-p:RelayBuild=$env:RELAY_BUILD"
+          -o Builds/publish
+      - name: Package relay
+        shell: pwsh
+        id: package
+        run: |
+          "version=$env:RELAY_BUILD" >> $env:GITHUB_OUTPUT
+          $exe = Get-Item -LiteralPath 'Builds/publish/ChatAvi Relay.exe'
+          if ($exe.VersionInfo.ProductVersion -ne "1.0.0-relay.$env:RELAY_BUILD") {
+            throw "Relay is missing its GitHub build version"
+          }
+          Compress-Archive -LiteralPath $exe.FullName -DestinationPath $env:ASSET -CompressionLevel NoCompression
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: relay-${{ env.RELAY_BUILD }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: relay-stable-release
+    env:
+      RELAY_BUILD: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: relay-${{ env.RELAY_BUILD }}
+      - name: Publish default branch release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Never make an older build latest if the branch advanced while it built.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            exit 0
+          fi
+          gh release create "relay-$RELAY_BUILD" "$ASSET" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "ChatAvi Relay $RELAY_BUILD" \
+            --notes "Windows x64. Extract the ZIP to a writable folder and run ChatAvi Relay.exe. GitHub builds automatically install verified updates for the next launch."

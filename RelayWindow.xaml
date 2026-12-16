@@ -1,0 +1,683 @@
+<Window x:Class="ChatAvi.RelayWindow" Title="ChatAvi Relay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ChatAvi">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+        <Grid.Resources>
+            <local:ChannelPortraitConverter x:Key="ChannelPortraits"/>
+            <local:LiveFollowVisibility x:Key="LiveFollowLabels"/>
+            <!-- Use absolute starts for all contours. WinUI offsets relative moves after close. -->
+            <DataTemplate x:Key="TwitchIcon">
+                <PathIcon Data="F0 M10,0 L0,10 V46 H12 V56 L22,46 H30 L48,28 V0 Z
+                                   M44,26 L36,34 H28 L21,41 V34 H12 V4 H44 Z
+                                   M23,11 H27 V23 H23 Z M34,11 H38 V23 H34 Z"/>
+            </DataTemplate>
+            <DataTemplate x:Key="YouTubeIcon"><PathIcon Data="F0 M 23.498 6.186 a 3.016 3.016 0 0 0 -2.122 -2.136 C 19.505 3.545 12 3.545 12 3.545 s -7.505 0 -9.377 .505 A 3.017 3.017 0 0 0 .502 6.186 C 0 8.07 0 12 0 12 s 0 3.93 .502 5.814 a 3.016 3.016 0 0 0 2.122 2.136 c 1.871 .505 9.376 .505 9.376 .505 s 7.505 0 9.377 -.505 a 3.015 3.015 0 0 0 2.122 -2.136 C 24 15.93 24 12 24 12 s 0 -3.93 -.502 -5.814 z M 9.545 15.568 V 8.432 L 15.818 12 l -6.273 3.568 z"/></DataTemplate>
+            <DataTemplate x:Key="KickIcon"><PathIcon Data="F0 M 1.333 0 h 8 v 5.333 H 12 V 2.667 h 2.667 V 0 h 8 v 8 H 20 v 2.667 h -2.667 v 2.666 H 20 V 16 h 2.667 v 8 h -8 v -2.667 H 12 v -2.666 H 9.333 V 24 h -8 Z"/></DataTemplate>
+            <DataTemplate x:Key="TikTokIcon"><PathIcon Data="F0 M 12.525 .02 c 1.31 -.02 2.61 -.01 3.91 -.02 .08 1.53 .63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79 v 4.03 c -1.44 -.05 -2.89 -.35 -4.2 -.97 -.57 -.26 -1.1 -.59 -1.62 -.93 -.01 2.92 .01 5.84 -.02 8.75 -.08 1.4 -.54 2.79 -1.35 3.94 -1.31 1.92 -3.58 3.17 -5.91 3.21 -1.43 .08 -2.86 -.31 -4.08 -1.03 -2.02 -1.19 -3.44 -3.37 -3.65 -5.71 -.02 -.5 -.03 -1 -.01 -1.49 .18 -1.9 1.12 -3.72 2.58 -4.96 1.66 -1.44 3.98 -2.13 6.15 -1.72 .02 1.48 -.04 2.96 -.04 4.44 -.99 -.32 -2.15 -.23 -3.02 .37 -.63 .41 -1.11 1.04 -1.36 1.75 -.21 .51 -.15 1.07 -.14 1.61 .24 1.64 1.82 3.02 3.5 2.87 1.12 -.01 2.19 -.66 2.77 -1.61 .19 -.33 .4 -.67 .41 -1.06 .1 -1.79 .06 -3.57 .07 -5.36 .01 -4.03 -.01 -8.05 .02 -12.07 z"/></DataTemplate>
+            <DataTemplate x:Key="FanslyIcon"><PathIcon Data="F0 M 480 277 c -127 17 -243 93 -296 196 -51 98 -54 228 -6 328 27 56 70 103 361 394 289 288 334 329 361 330 28 1 59 -26 277 -244 l 245 -244 -197 -197 -196 -196 85 -81 c 59 -57 96 -85 123 -92 123 -33 231 46 234 172 2 66 -14 97 -85 167 -31 30 -56 58 -56 62 0 8 68 79 106 111 21 18 23 17 88 -50 42 -42 79 -93 99 -133 29 -58 32 -73 32 -155 0 -76 -4 -99 -27 -146 -93 -200 -315 -276 -513 -177 -23 12 -157 136 -322 300 -169 169 -286 278 -292 273 -7 -4 -42 -38 -79 -76 -80 -83 -104 -136 -91 -206 20 -108 122 -172 228 -143 43 11 41 10 123 89 l 56 54 61 -61 c 34 -33 61 -64 61 -69 0 -17 -134 -139 -175 -160 -63 -33 -153 -53 -205 -46 z m 523 610 c 122 86 102 260 -35 318 -75 31 -163 7 -214 -60 -38 -51 -45 -134 -15 -192 50 -98 175 -130 264 -66 z M 849 931 c -34 13 -68 75 -63 117 14 116 168 143 218 38 27 -58 18 -96 -23 -96 -33 0 -51 -17 -51 -47 0 -19 -5 -23 -27 -22 -16 0 -40 5 -54 10 z"/></DataTemplate>
+            <DataTemplate x:Key="ModuleRow">
+                <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12" Padding="14,8"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
+                    <!-- Provider paths use different coordinate scales. Size the slot independently of the artwork. -->
+                    <Viewbox x:Name="ModuleIcon" Width="24" Height="24" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ModuleName" Grid.Column="1" VerticalAlignment="Center"/>
+                    <ToggleSwitch x:Name="ModuleToggle" Grid.Column="2" MinWidth="0" VerticalAlignment="Center"/>
+                </Grid>
+            </DataTemplate>
+            <DataTemplate x:Key="ChannelOption">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PersonPicture Width="22" Height="22" DataContext="{Binding Converter={StaticResource ChannelPortraits}}"
+                                   DisplayName="{Binding Login}" ProfilePicture="{Binding Picture, Mode=OneWay}"/>
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Live" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               VerticalAlignment="Center" Visibility="{Binding Converter={StaticResource LiveFollowLabels}}"/>
+                </StackPanel>
+            </DataTemplate>
+            <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </Style>
+            <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="SectionCard" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="16,14"/>
+            </Style>
+            <Style x:Key="CardHeading" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+                <Setter Property="FontSize" Value="16"/>
+            </Style>
+        </Grid.Resources>
+        <TitleBar x:Name="WindowHeader" Title="ChatAvi Relay" IsPaneToggleButtonVisible="True"/>
+        <NavigationView x:Name="Nav" Grid.Row="1" OpenPaneLength="208" ExpandedModeThresholdWidth="960" CompactModeThresholdWidth="764"
+                        IsSettingsVisible="False" IsTitleBarAutoPaddingEnabled="False" IsPaneToggleButtonVisible="False"
+                        IsBackButtonVisible="Collapsed" IsBackEnabled="False">
+            <NavigationView.MenuItems>
+                <NavigationViewItemHeader Content="Live chat"/>
+                <NavigationViewItem x:Name="ModulesNav" Content="Modules">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator/>
+                <NavigationViewItem x:Name="OfflineNav" Content="Offline test" Icon="Edit"/>
+                <NavigationViewItem x:Name="AvatarNav" Content="Avatar">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE790;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="LobbyNav" Content="VRCX" Icon="People"/>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="SettingsNav" Content="Settings" Icon="Setting"/>
+            </NavigationView.FooterMenuItems>
+            <Grid x:Name="Workspace" ColumnDefinitions="7*,6*" RowDefinitions="*,0">
+                <Grid Padding="0,20,0,0" RowDefinitions="Auto,*" RowSpacing="20" MaxWidth="1160">
+                    <Grid ColumnDefinitions="*,Auto" Padding="24,0" ColumnSpacing="8">
+                        <TextBlock x:Name="PageTitle" Text="Offline test" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <Button x:Name="_connect" Grid.Column="1" Content="Connect" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" x:Name="EditorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <Grid Padding="24,0,24,24">
+                            <StackPanel x:Name="ModulesPane" Visibility="Collapsed" Spacing="12">
+                                <TextBlock Text="Choose which platforms appear in the sidebar and connect to chat." TextWrapping="Wrap"/>
+                                <Grid x:Name="ModuleRows" ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections"/>
+                                <TextBlock Style="{StaticResource Hint}" Text="Turning off a platform disconnects it and keeps its channels. Turn it back on during a live session to resume those chats."/>
+                                <TextBlock Style="{StaticResource Hint}" Text="VRCX checks enabled platforms. Offline tests work with every platform off."/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="LivePane" Visibility="Collapsed" Spacing="12">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections" x:Name="LiveColumns">
+                                    <StackPanel Spacing="12">
+                                        <Border Style="{StaticResource SectionCard}">
+                                            <StackPanel Spacing="8">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <FontIcon Glyph="&#xE8BD;" FontSize="16"/>
+                                                        <TextBlock x:Name="ChannelsTitle" Text="Channels" Style="{StaticResource CardHeading}"/>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="AllChannelsCount" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+                                                </Grid>
+                                                <Grid x:Name="AddressFields" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <ComboBox x:Name="ChannelToAdd" AutomationProperties.Name="Channel to add" IsEditable="True" HorizontalAlignment="Stretch"
+                                                              ItemTemplate="{StaticResource ChannelOption}" PlaceholderText="Twitch login or stream link"/>
+                                                    <Button x:Name="AddChannel" Grid.Column="1" Content="Add" AutomationProperties.Name="Add channel"/>
+                                                </Grid>
+                                                <ScrollViewer x:Name="TwitchRooms" MaxHeight="202" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsControl x:Name="SelectedChannels">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="4,3,8,3">
+                                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChannelOption}" VerticalAlignment="Center"/>
+                                                                    <Button Grid.Column="1" Tag="{Binding}" Click="RemoveChannel" Style="{StaticResource SubtleButtonStyle}"
+                                                                            AutomationProperties.Name="Remove channel" ToolTipService.ToolTip="Remove channel" Width="32" Height="32" Padding="0">
+                                                                        <FontIcon Glyph="&#xE711;" FontSize="12"/>
+                                                                    </Button>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                                <TextBlock x:Name="ChannelHint" Style="{StaticResource Hint}"/>
+                                                <StackPanel x:Name="LobbySuggestions" Visibility="Collapsed" Spacing="4"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}" x:Name="AccountCard">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE77B;" FontSize="16"/>
+                                                    <TextBlock Text="Account" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock x:Name="AccountName" Text="Twitch account" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    <Button x:Name="FollowButton" Grid.Column="1" Content="Sign in to Twitch"/>
+                                                </Grid>
+                                                <Button x:Name="JoinTwitch" Content="Connect Twitch" Visibility="Collapsed"/>
+                                                <TextBlock x:Name="FollowStatus" Style="{StaticResource Hint}"/>
+                                                <HyperlinkButton x:Name="_signIn" Visibility="Collapsed" Padding="0,4"/>
+                                                <HyperlinkButton x:Name="_forgetSignIn" Content="Forget sign-in" Visibility="Collapsed" Padding="0,2"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}" x:Name="FanslyAccount" Visibility="Collapsed">
+                                            <StackPanel Spacing="10">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <FontIcon Glyph="&#xE77B;" FontSize="16"/>
+                                                    <TextBlock Text="Fansly account" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <ComboBox x:Name="FanslyMode" Header="Chat source" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                                    <ComboBoxItem Content="In app"/>
+                                                    <ComboBoxItem Content="Signed-in browser tab"/>
+                                                </ComboBox>
+                                                <StackPanel x:Name="FanslyAppOptions" Spacing="8">
+                                                    <Button x:Name="FanslyLogin" Content="Sign in here" Style="{StaticResource AccentButtonStyle}"/>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="Sign in on Fansly, then click Done to refresh your chats. The relay remembers this session separately from your browser."/>
+                                                </StackPanel>
+                                                <StackPanel x:Name="FanslyTabOptions" Spacing="8" Visibility="Collapsed">
+                                                    <Button x:Name="FanslyExtension" Content="Get browser extension"/>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="GIFs require extension 1.1 or later. To update, get the extension again and reload it in your browser."/>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="In Chrome or Edge, open Extensions, enable Developer mode and choose Load unpacked. Select the folder that opens."/>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="Connect a room and copy its code. Click the ChatAvi extension on that live tab and paste the code. Keep the sharing window open."/>
+                                                </StackPanel>
+                                                <Button x:Name="FanslyOpen" Content="Open in browser"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="For GIFs and icons, set Avatar → Streamed emotes to Standard or High. Standard leaves more room for animation."/>
+                                                <TextBlock x:Name="FanslyFeedback" Style="{StaticResource Hint}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}" x:Name="DiscoveryCard" Visibility="Collapsed">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE716;" FontSize="16"/>
+                                                    <TextBlock Text="VRCX discovery" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <TextBlock x:Name="LobbyStatus" Visibility="Collapsed" Style="{StaticResource Hint}"/>
+                                                <Button x:Name="DiscoverySettings" Content="Discovery settings"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="12">
+                                        <StackPanel x:Name="TwitchOptions" Spacing="12">
+                                            <Border Style="{StaticResource SectionCard}">
+                                                <StackPanel Spacing="8">
+                                                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                        <FontIcon Glyph="&#xE9D2;" FontSize="16"/>
+                                                        <TextBlock Text="Channel events" Style="{StaticResource CardHeading}"/>
+                                                    </StackPanel>
+                                                    <CheckBox x:Name="ViewerMode" IsChecked="True">
+                                                        <TextBlock Text="Read polls and Hype Trains from viewer pages" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="Events follow the first channel. Direct events require broadcaster permission."/>
+                                                    <Button x:Name="WatchEvents" Content="Watch events only" ToolTipService.ToolTip="Show polls and Hype Trains without signing in to chat"/>
+                                                    <StackPanel x:Name="ViewerInfo" Visibility="Collapsed" Spacing="4">
+                                                        <TextBlock x:Name="ViewerPollStatus" Style="{StaticResource Hint}"/>
+                                                        <TextBlock x:Name="ViewerTrainStatus" Style="{StaticResource Hint}"/>
+                                                        <ToggleButton x:Name="ShowViewerPages" Content="Show Twitch pages"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Expander x:Name="TwitchAlerts" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <FontIcon Glyph="&#xE734;" FontSize="16"/>
+                                                        <TextBlock Text="Bits and subscriptions" Style="{StaticResource CardHeading}"/>
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <StackPanel Spacing="10">
+                                                    <CheckBox x:Name="SubAlerts" IsChecked="True" ToolTipService.ToolTip="Up to 60 chats with subscription alerts, 75 without. Cheers work in both modes.">
+                                                        <TextBlock Text="Receive subscription and gift alerts" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock x:Name="SubAlertsHint" Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                                                    <Grid ColumnDefinitions="*,64,64" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                                                        <TextBlock Text="Alert" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                                        <TextBlock Grid.Column="1" Text="Message" HorizontalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                                        <TextBlock Grid.Column="2" Text="Particles" HorizontalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                                        <TextBlock Grid.Row="1" Text="Bits" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <CheckBox x:Name="BitsMessage" Grid.Row="1" Grid.Column="1" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Bits message"/>
+                                                        <CheckBox x:Name="BitsParticles" Grid.Row="1" Grid.Column="2" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Bits particles"/>
+                                                        <TextBlock Grid.Row="2" Text="New subscriptions" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <CheckBox x:Name="SubMessage" Grid.Row="2" Grid.Column="1" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="New subscriptions message"/>
+                                                        <CheckBox x:Name="SubParticles" Grid.Row="2" Grid.Column="2" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="New subscriptions particles"/>
+                                                        <TextBlock Grid.Row="3" Text="Resubscriptions" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <CheckBox x:Name="ResubMessage" Grid.Row="3" Grid.Column="1" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Resubscriptions message"/>
+                                                        <CheckBox x:Name="ResubParticles" Grid.Row="3" Grid.Column="2" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Resubscriptions particles"/>
+                                                        <TextBlock Grid.Row="4" Text="Gift subs" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <CheckBox x:Name="GiftMessage" Grid.Row="4" Grid.Column="1" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Gift subs message"/>
+                                                        <CheckBox x:Name="GiftParticles" Grid.Row="4" Grid.Column="2" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Gift subs particles"/>
+                                                        <TextBlock Grid.Row="5" Text="Community gifts" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <CheckBox x:Name="BundleMessage" Grid.Row="5" Grid.Column="1" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Community gifts message"/>
+                                                        <CheckBox x:Name="BundleParticles" Grid.Row="5" Grid.Column="2" MinWidth="0" HorizontalAlignment="Center" AutomationProperties.Name="Community gifts particles"/>
+                                                    </Grid>
+                                                    <TextBlock Style="{StaticResource Hint}" Text="Clear both boxes to hide an alert. Changes apply to new live and test alerts."/>
+                                                </StackPanel>
+                                            </Expander>
+                                        </StackPanel>
+                                        <Border Style="{StaticResource SectionCard}" x:Name="ViewerRoomsCard" Visibility="Collapsed">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE8BD;" FontSize="16"/>
+                                                    <TextBlock Text="Chat rooms" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <TextBlock x:Name="NoViewerRooms" Style="{StaticResource Hint}" Text="No channels added yet."/>
+                                                <StackPanel x:Name="StreamRows" Spacing="8"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel x:Name="TwitchPages">
+                                    <StackPanel x:Name="ViewerPanels" Visibility="Collapsed" Spacing="8">
+                                        <StackPanel x:Name="PollBrowserHost"/>
+                                        <StackPanel x:Name="TrainBrowserHost"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel x:Name="OfflinePane" Spacing="12">
+                                <SelectorBar x:Name="TestTabs" AutomationProperties.Name="Test type">
+                                    <SelectorBarItem x:Name="MessageTab" Text="Message" IsSelected="True"/>
+                                    <SelectorBarItem x:Name="AlertTab" Text="Alert"/>
+                                    <SelectorBarItem x:Name="PollTab" Text="Poll"/>
+                                    <SelectorBarItem x:Name="TrainTab" Text="Train"/>
+                                </SelectorBar>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections" x:Name="TestColumns">
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE77B;" FontSize="16"/>
+                                                <TextBlock x:Name="SenderHeading" Text="Sender" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <ComboBox x:Name="_channel" Header="Channel artwork" IsEditable="True" HorizontalAlignment="Stretch"
+                                                      ItemTemplate="{StaticResource ChannelOption}" PlaceholderText="Twitch login or stream link"/>
+                                            <StackPanel x:Name="Composer" Spacing="8">
+                                                <TextBox x:Name="_sender" Header="Display name" Text="You"/>
+                                                <ComboBox x:Name="_effect" Header="Power-up" HorizontalAlignment="Stretch"/>
+                                                <ComboBox x:Name="SupportKind" Header="Alert type" HorizontalAlignment="Stretch" SelectedIndex="0" Visibility="Collapsed">
+                                                    <ComboBoxItem Content="Cheer"/>
+                                                    <ComboBoxItem Content="Subscription"/>
+                                                    <ComboBoxItem Content="Resubscription"/>
+                                                    <ComboBoxItem Content="Gift sub"/>
+                                                    <ComboBoxItem Content="Community gift"/>
+                                                </ComboBox>
+                                                <StackPanel x:Name="AlertFields" Visibility="Collapsed" Spacing="8">
+                                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                                        <ComboBox x:Name="SupportPrefix" Header="Cheermote" HorizontalAlignment="Stretch" SelectedIndex="0">
+                                                            <ComboBoxItem Content="Cheer"/>
+                                                            <ComboBoxItem Content="Kappa"/>
+                                                            <ComboBoxItem Content="Kreygasm"/>
+                                                            <ComboBoxItem Content="4Head"/>
+                                                            <ComboBoxItem Content="SwiftRage"/>
+                                                        </ComboBox>
+                                                        <ComboBox x:Name="SupportPlan" Header="Plan" HorizontalAlignment="Stretch" SelectedIndex="0" Visibility="Collapsed">
+                                                            <ComboBoxItem Content="Tier 1"/><ComboBoxItem Content="Tier 2"/><ComboBoxItem Content="Tier 3"/><ComboBoxItem x:Name="PrimePlan" Content="Prime"/>
+                                                        </ComboBox>
+                                                        <NumberBox x:Name="SupportAmount" Grid.Column="1" Header="Bits" MinWidth="0" Value="100" Minimum="1" Maximum="1000000" SpinButtonPlacementMode="Inline"/>
+                                                        <TextBox x:Name="SupportRecipient" Grid.Column="1" Header="Recipient" Text="MapleTV" MaxLength="25" Visibility="Collapsed"/>
+                                                    </Grid>
+                                                    <CheckBox x:Name="SupportAnonymous" Content="Anonymous" Visibility="Collapsed"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock x:Name="TrainArtworkHint" Text="The train uses emotes from this channel in its windows." Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <Border Style="{StaticResource SectionCard}" x:Name="MessageComposer">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Spacing="6">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock x:Name="MessageLabel" Text="Message" VerticalAlignment="Center" Style="{StaticResource CardHeading}"/>
+                                                        <Button x:Name="PickEmote" AutomationProperties.Name="Pick emote" Grid.Column="1" Padding="6,4" Style="{StaticResource SubtleButtonStyle}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="16" Glyph="&#xE899;"/><TextBlock Text="Pick emote"/><FontIcon FontSize="10" Glyph="&#xE70D;"/></StackPanel>
+                                                            <Button.Flyout>
+                                                                <Flyout x:Name="Picker" Placement="BottomEdgeAlignedLeft">
+                                                                    <StackPanel Width="302" MaxWidth="440" Spacing="10">
+                                                                        <TextBlock Text="Pick emote" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                                                                        <TextBox x:Name="EmoteSearch" PlaceholderText="Search emotes" AutomationProperties.Name="Search emotes"/>
+                                                                        <ComboBox x:Name="EmoteScope" HorizontalAlignment="Stretch" AutomationProperties.Name="Emote set"/>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="12"><RadioButton x:Name="InsertMode" Content="Insert emote" IsChecked="True" GroupName="PickerAction"/><RadioButton x:Name="GiantMode" Content="Test Gigantify" GroupName="PickerAction"/></StackPanel>
+                                                                        <Grid Height="238">
+                                                                            <GridView x:Name="EmoteGrid" IsItemClickEnabled="True" SelectionMode="None" AutomationProperties.Name="Emotes">
+                                                                                <GridView.ItemTemplate>
+                                                                                    <DataTemplate x:DataType="local:PickerEmote">
+                                                                                        <Grid Width="92" Height="76" Padding="2" RowDefinitions="52,*" RowSpacing="2" AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
+                                                                                            <Image Width="{x:Bind Width}" Height="{x:Bind Height}" HorizontalAlignment="Center" VerticalAlignment="Center" Source="{x:Bind Thumbnail}" Stretch="Fill"/>
+                                                                                            <TextBlock Grid.Row="1" Text="{x:Bind Name}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+                                                                                        </Grid>
+                                                                                    </DataTemplate>
+                                                                                </GridView.ItemTemplate>
+                                                                            </GridView>
+                                                                            <TextBlock x:Name="NoEmotes" Text="No matching emotes" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Grid>
+                                                                    </StackPanel>
+                                                                </Flyout>
+                                                            </Button.Flyout>
+                                                        </Button>
+                                                    </Grid>
+                                                    <TextBox x:Name="_message" AutomationProperties.LabeledBy="{Binding ElementName=MessageLabel}" PlaceholderText="Type a message, emote name, or twitch:ID" AcceptsReturn="True" Height="122" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                                </StackPanel>
+                                                <StackPanel x:Name="MessageActions" Spacing="10">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <Button x:Name="_sendMessage" IsEnabled="False" Content="Send message" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Send message (Ctrl+Enter)"/>
+                                                        <Button x:Name="_example" Content="Send example"/>
+                                                    </StackPanel>
+                                                    <HyperlinkButton x:Name="_test" Content="Play sample chat" Padding="0,4" ToolTipService.ToolTip="Clear chat and play a two-channel sample"/>
+                                                </StackPanel>
+                                                <StackPanel x:Name="AlertActions" Spacing="6" Visibility="Collapsed">
+                                                    <Button x:Name="TestSupport" Content="Send test alert" Style="{StaticResource AccentButtonStyle}"/>
+                                                    <HyperlinkButton x:Name="TestAlertSettings" Content="Twitch alert settings" Padding="0,4"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}" x:Name="TrainTools" Visibility="Collapsed">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE7C0;" FontSize="16"/>
+                                                    <TextBlock Text="Hype Train" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Advance the train in 25% steps. It ends after five minutes of inactivity." Style="{StaticResource Hint}"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Name="TrainTestButton" Content="Start test train" Style="{StaticResource AccentButtonStyle}"/>
+                                                    <Button x:Name="AdvanceTrainButton" Content="Advance train" Visibility="Collapsed"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections" x:Name="PollTools" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE9D2;" FontSize="16"/>
+                                                <TextBlock Text="Poll setup" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <TextBox x:Name="PollQuestion" Header="Question" MaxLength="60" Text="Where should we go next?"/>
+                                            <TextBox x:Name="PollOptions" Header="Choices (one per line, 2–5)" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110"/>
+                                            <TextBlock Style="{StaticResource Hint}" Text="Use up to 25 characters per choice."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SectionCard}" Grid.Column="1" VerticalAlignment="Top">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE9F9;" FontSize="16"/>
+                                                <TextBlock Text="Voting" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <Button x:Name="PollTestButton" Content="Start test poll" Style="{StaticResource AccentButtonStyle}"/>
+                                            <TextBlock Style="{StaticResource Hint}" Text="Start a poll to add votes. Finish it to show the results for 15 seconds."/>
+                                            <ComboBox x:Name="PollVoteChoice" Header="Test vote for" HorizontalAlignment="Stretch" Visibility="Collapsed"/>
+                                            <Button x:Name="PollVoteButton" Content="Add vote" Visibility="Collapsed"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="TestHint" Text="Sends to the preview and VRChat only." Style="{StaticResource Hint}"/>
+                            </StackPanel>
+
+                            <Grid x:Name="AvatarPane" Visibility="Collapsed" ColumnDefinitions="*,*" ColumnSpacing="12"
+                                  SizeChanged="LayoutSections" VerticalAlignment="Top">
+                                <Border x:Name="AppearanceSection" Style="{StaticResource SectionCard}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <FontIcon Glyph="&#xE790;" FontSize="16"/>
+                                            <TextBlock Text="Appearance" Style="{StaticResource CardHeading}"/>
+                                        </StackPanel>
+                                        <Grid x:Name="AppearanceFields" ColumnDefinitions="*,*" ColumnSpacing="10" SizeChanged="LayoutFields">
+                                            <ComboBox x:Name="ThemePicker" Header="Chat theme" HorizontalAlignment="Stretch"/>
+                                            <ComboBox x:Name="StreamQuality" Grid.Column="1" Header="Streamed emotes" SelectedIndex="1" HorizontalAlignment="Stretch">
+                                                <ComboBoxItem Content="Off"/>
+                                                <ComboBoxItem Content="Standard"/>
+                                                <ComboBoxItem Content="High (64 × 64)"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <CheckBox x:Name="ShareThemeSlider" Content="Public theme slider" ToolTipService.ToolTip="Let nearby players change the chat theme"/>
+                                        <TextBlock x:Name="StreamDescription" Style="{StaticResource Hint}"/>
+                                        <TextBlock x:Name="ArtworkChannels" Style="{StaticResource Hint}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="PanelSection" Grid.Column="1" Style="{StaticResource SectionCard}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <FontIcon Glyph="&#xE8BD;" FontSize="16"/>
+                                            <TextBlock Text="Chat panel" Style="{StaticResource CardHeading}"/>
+                                        </StackPanel>
+                                        <Grid x:Name="PanelFields" ColumnDefinitions="*,*" ColumnSpacing="10" SizeChanged="LayoutFields">
+                                            <ComboBox x:Name="PanelMount" Header="Attach to" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                                <ComboBoxItem Content="Head"/>
+                                                <ComboBoxItem Content="Root"/>
+                                                <ComboBoxItem Content="Right hand"/>
+                                                <ComboBoxItem Content="Left hand"/>
+                                            </ComboBox>
+                                            <ComboBox x:Name="PanelSize" Header="Chat size" Grid.Column="1" SelectedIndex="3" HorizontalAlignment="Stretch">
+                                                <ComboBoxItem Content="25%"/>
+                                                <ComboBoxItem Content="50%"/>
+                                                <ComboBoxItem Content="75%"/>
+                                                <ComboBoxItem Content="100%"/>
+                                                <ComboBoxItem Content="125%"/>
+                                                <ComboBoxItem Content="150%"/>
+                                                <ComboBoxItem Content="175%"/>
+                                                <ComboBoxItem Content="200%"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <CheckBox x:Name="HidePanel" Content="Hide chat panel locally"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Use Drop chat in world in Expressions to place or pick up the panel."/>
+                                        <TextBlock x:Name="PanelStatus" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="ProjectionSection" Grid.Row="1" Style="{StaticResource SectionCard}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <FontIcon Glyph="&#xE7F4;" FontSize="16"/>
+                                            <TextBlock Text="Projection" Style="{StaticResource CardHeading}"/>
+                                        </StackPanel>
+                                        <Grid x:Name="ProjectionFields" ColumnDefinitions="*,*" ColumnSpacing="10" SizeChanged="LayoutFields">
+                                            <ComboBox x:Name="ProjectionMode" Header="Projection mode" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                                <ComboBoxItem Content="Lite"/>
+                                                <ComboBoxItem Content="Accurate"/>
+                                            </ComboBox>
+                                            <NumberBox x:Name="ShareRadius" Grid.Column="1" Header="Radius (m)" Minimum="1" Maximum="50" Value="5" SmallChange="1" LargeChange="5" SpinButtonPlacementMode="Inline"/>
+                                        </Grid>
+                                        <CheckBox x:Name="ShareProjection" Content="Project chat onto surfaces"/>
+                                        <TextBlock Text="Lite needs world depth and can draw on players. Accurate uses cameras to exclude players." Style="{StaticResource Hint}"/>
+                                        <TextBlock Text="You can also switch modes in Expressions." Style="{StaticResource Hint}"/>
+                                        <TextBlock x:Name="DisplaySyncStatus" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="FollowSection" Grid.Row="1" Grid.Column="1" Style="{StaticResource SectionCard}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <FontIcon Glyph="&#xE77B;" FontSize="16"/>
+                                            <TextBlock Text="Attach to player" Style="{StaticResource CardHeading}"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="FollowSupport" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                                        <Grid x:Name="FollowFields" ColumnDefinitions="*,*" ColumnSpacing="10" SizeChanged="LayoutFields">
+                                            <ComboBox x:Name="PlayerPoint" Header="Follow point" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                                <ComboBoxItem Content="Head"/>
+                                                <ComboBoxItem Content="Left hand"/>
+                                                <ComboBoxItem Content="Right hand"/>
+                                            </ComboBox>
+                                            <TextBox x:Name="PlayerNumber" Grid.Column="1" Header="Player number" PlaceholderText="VRChat number" InputScope="Number" MaxLength="10"/>
+                                        </Grid>
+                                        <CheckBox x:Name="ShowPlayerNumbers" Content="Show nearby numbers only to me"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="AttachPlayer" Content="Attach" Style="{StaticResource AccentButtonStyle}"/>
+                                            <Button x:Name="ReleasePlayer" Content="Release"/>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Pick up the panel and enable avatar interactions. Turn on numbers within 3 m, then enter the ID above the player’s head or hand. Tracking reaches about 9 m at default scale."/>
+                                        <TextBlock x:Name="PlayerStatus" Style="{StaticResource Hint}" Text="Only the panel follows. The slider and projection stay on your own mount." AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <StackPanel x:Name="LobbyPane" Visibility="Collapsed">
+                                <StackPanel x:Name="ProbeHost" Visibility="Collapsed"/>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections">
+                                    <StackPanel Spacing="12">
+                                        <Border Style="{StaticResource SectionCard}">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE774;" FontSize="16"/>
+                                                    <TextBlock Text="Lobby discovery" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <ToggleSwitch x:Name="LobbyEnabled" Header="Discover lobby streamers"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="Find live channels in VRCX profiles for enabled platforms."/>
+                                                <Button x:Name="BridgeButton" Content="Install VRCX bridge"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="Restart VRCX after installing, updating or removing the bridge."/>
+                                                <TextBlock Text="{Binding Text, ElementName=LobbyStatus}" Visibility="{Binding Visibility, ElementName=LobbyStatus}" Style="{StaticResource Hint}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE716;" FontSize="16"/>
+                                                    <TextBlock Text="Friends sidebar" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <CheckBox x:Name="SidebarLive" IsChecked="True">
+                                                    <TextBlock TextWrapping="Wrap" Text="Show [LIVE] and platform icons"/>
+                                                </CheckBox>
+                                                <TextBlock Style="{StaticResource Hint}" Text="Checks online friends and visible rows in VRCX. Only channels in your lobby can join automatically."/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="12">
+                                        <Border Style="{StaticResource SectionCard}">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE8BD;" FontSize="16"/>
+                                                    <TextBlock Text="Automatic channels" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <CheckBox x:Name="LobbyJoin" Content="Join live chats automatically" IsChecked="True"/>
+                                                <CheckBox x:Name="LobbyLeave" Content="Remove when players leave" IsChecked="True"/>
+                                                <CheckBox x:Name="LobbyOffline" Content="Remove when streams end" IsChecked="True"/>
+                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" SizeChanged="LayoutFields">
+                                                    <NumberBox x:Name="LobbyLimit" Header="Channel limit" Minimum="1" Maximum="75" Value="10" SpinButtonPlacementMode="Inline"/>
+                                                    <NumberBox x:Name="LobbySeconds" Grid.Column="1" Header="Recheck every (s)" Minimum="15" Maximum="3600" Value="60" SpinButtonPlacementMode="Inline"/>
+                                                </Grid>
+                                                <TextBlock Style="{StaticResource Hint}" Text="Twitch uses your account. Other platforms check public pages as a guest. Review unconfirmed links on each platform tab."/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource SectionCard}">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                    <FontIcon Glyph="&#xE71B;" FontSize="16"/>
+                                                    <TextBlock Text="Profile links" Style="{StaticResource CardHeading}"/>
+                                                </StackPanel>
+                                                <CheckBox x:Name="LobbyNotes" IsChecked="True">
+                                                    <TextBlock TextWrapping="Wrap" Text="Use links in notes and memos"/>
+                                                </CheckBox>
+                                                <TextBlock Style="{StaticResource Hint}" Text="Only channel addresses for enabled platforms are shared with the relay."/>
+                                                <CheckBox x:Name="LobbyPages" IsChecked="True">
+                                                    <TextBlock TextWrapping="Wrap" Text="Check Linktree and similar pages"/>
+                                                </CheckBox>
+                                                <TextBlock Style="{StaticResource Hint}" Text="If there’s no direct channel link, check public pages on Linktree, Beacons, Carrd, Bio.link, Solo.to and AllMyLinks."/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" SizeChanged="LayoutSections" x:Name="SettingsPane" Visibility="Collapsed">
+                                <StackPanel Spacing="12">
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE839;" FontSize="16"/>
+                                                <TextBlock Text="OSC connection" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <TextBox x:Name="OscAddress" Header="VRChat IP address" PlaceholderText="127.0.0.1" IsSpellCheckEnabled="False"/>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <TextBox x:Name="_port" Header="OSC send port" InputScope="Number"/>
+                                                <Button x:Name="ApplyButton" Grid.Column="1" Content="Apply" AutomationProperties.Name="Apply OSC destination" VerticalAlignment="Bottom"/>
+                                            </Grid>
+                                            <TextBlock Style="{StaticResource Hint}" Text="Use 127.0.0.1 for this PC or the other device’s IPv4 address on your network."/>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <TextBox x:Name="SliderPort" Header="OSC receive port" InputScope="Number"/>
+                                                <Button x:Name="ApplySliderPort" Grid.Column="1" Content="Apply" AutomationProperties.Name="Apply receive port" VerticalAlignment="Bottom"/>
+                                            </Grid>
+                                            <CheckBox x:Name="AutoSliderPort" Content="Detect VRChat’s return port" ToolTipService.ToolTip="Uses the most recent local VRChat launch settings. Turn off to enter a port manually."/>
+                                            <TextBlock x:Name="RemoteOscHelp" Visibility="Collapsed" IsTextSelectionEnabled="True" Style="{StaticResource Hint}"/>
+                                            <TextBlock x:Name="SliderStatus" Style="{StaticResource Hint}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE895;" FontSize="16"/>
+                                                <TextBlock Text="Relay updates" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="UpdateStatus" Text="Local build · Automatic updates off" Style="{StaticResource Hint}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="12">
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                                                <TextBlock Text="Startup and speed" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <TextBlock x:Name="AutoConnectLabel" VerticalAlignment="Center" TextWrapping="Wrap" Text="Connect automatically"/>
+                                                <ToggleSwitch x:Name="AutoConnect" Grid.Column="1" MinWidth="0" AutomationProperties.LabeledBy="{Binding ElementName=AutoConnectLabel}" IsOn="True"/>
+                                            </Grid>
+                                            <TextBlock Style="{StaticResource Hint}" Text="Start saved chats and enabled VRCX discovery when the relay opens."/>
+                                            <NumberBox x:Name="_speed" Header="Chat rows per second" Minimum="1" Value="4" SmallChange="1" LargeChange="1" SpinButtonPlacementMode="Inline"/>
+                                            <TextBlock Text="Lower the rate if others see gaps. Default is 4." Style="{StaticResource Hint}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SectionCard}">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                                <FontIcon Glyph="&#xE71C;" FontSize="16"/>
+                                                <TextBlock Text="Chat filters" Style="{StaticResource CardHeading}"/>
+                                            </StackPanel>
+                                            <TextBox x:Name="_ignoredBots" Header="Blocked usernames" PlaceholderText="nightbot, streamelements" TextWrapping="Wrap" MaxHeight="110" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                            <TextBlock Text="Use commas. Applies to all platforms." Style="{StaticResource Hint}"/>
+                                            <TextBox x:Name="BannedWords" Header="Banned words and phrases" PlaceholderText="One word or phrase per line"
+                                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="210" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                            <TextBlock Style="{StaticResource Hint}" Text="Use commas or new lines. Matches hide the entire message, regardless of capitalization."/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+                <Border x:Name="PreviewPane" Grid.Column="1" Padding="20,20,16,16" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" MinHeight="36">
+                            <TextBlock VerticalAlignment="Center" Text="Avatar preview" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                            <Button x:Name="ClearButton" Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Clear chat" ToolTipService.ToolTip="Clear chat">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="14"/>
+                                    <TextBlock x:Name="ClearLabel" Text="Clear chat"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Grid Grid.Row="1">
+                            <Image x:Name="FeedImage" Stretch="Uniform" AutomationProperties.Name="Avatar chat preview"/>
+                            <StackPanel x:Name="EmptyPreview" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                        IsHitTestVisible="False" Spacing="10">
+                                <FontIcon Glyph="&#xE8BD;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="Waiting for chat" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <local:PreviewDivider x:Name="PreviewHandle" Grid.Column="1" IsTabStop="True"
+                                      AutomationProperties.Name="Resize avatar preview"
+                                      ToolTipService.ToolTip="Drag or use the arrow keys to resize. Double-click to reset."/>
+            </Grid>
+        </NavigationView>
+        <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="16,8">
+            <Grid x:Name="Footer" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                <StackPanel x:Name="RelayActivity" VerticalAlignment="Center">
+                    <TextBlock x:Name="_status" Text="Ready" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="_queueStatus" Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                    <TextBlock x:Name="UpdateNotice" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
+                </StackPanel>
+                <Grid x:Name="AvatarBar" Grid.Column="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="1" VerticalAlignment="Center" MinWidth="172">
+                        <Ellipse x:Name="ClientDot" Width="8" Height="8"/>
+                        <TextBlock x:Name="ClientState" Grid.Column="1" FontWeight="SemiBold" Text="Checking VRChat…" AutomationProperties.LiveSetting="Polite"/>
+                        <Ellipse x:Name="AvatarDot" Grid.Row="1" Width="6" Height="6"/>
+                        <TextBlock x:Name="AvatarState" Grid.Row="1" Grid.Column="1" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                    </Grid>
+                    <StackPanel x:Name="AvatarActions" Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="WearAvatar" Content="Switch to ChatAvi"
+                                ToolTipService.ToolTip="ChatAvi must be in your VRChat favorites, recents or uploads"/>
+                        <Button x:Name="ResyncAvatar" Content="Resync" ToolTipService.ToolTip="Resend controls, chat and visible artwork"/>
+                    </StackPanel>
+                </Grid>
+                <Button x:Name="EditOutput" Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" Padding="8,3" HorizontalContentAlignment="Stretch"
+                        ToolTipService.ToolTip="Edit OSC settings" AutomationProperties.Name="Edit OSC settings">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="1">
+                            <TextBlock x:Name="OutputDescription" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="AvatarFeedback" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                        <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="10" VerticalAlignment="Center"/>
+                    </Grid>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

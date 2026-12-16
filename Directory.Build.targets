@@ -1,0 +1,11 @@
+<Project>
+  <!-- Map project and NuGet paths consistently in the bundled assemblies,
+       portable symbols and Source Link. Debug builds keep local Rider paths. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- A source archive may have no Git metadata to supply this root. -->
+    <SourceRoot Include="$(MSBuildThisFileDirectory)" />
+  </ItemGroup>
+</Project>

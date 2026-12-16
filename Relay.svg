@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bubble" x1=".2" y1="0" x2=".75" y2=".9">
+      <stop stop-color="#c385ff"/>
+      <stop offset=".48" stop-color="#9050fa"/>
+      <stop offset="1" stop-color="#5830dc"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#e7bcff"/>
+      <stop offset=".64" stop-color="#935bff"/>
+      <stop offset="1" stop-color="#7042ed"/>
+    </linearGradient>
+    <linearGradient id="lens" x2=".3" y2="1">
+      <stop stop-color="#453687"/>
+      <stop offset=".62" stop-color="#21184b"/>
+      <stop offset="1" stop-color="#141032"/>
+    </linearGradient>
+    <path id="shape" d="M75 12 H181 Q248 12 248 79 V140 Q248 206 181 206 H126 L72 242 Q58 251 58 234 V204 Q8 196 8 140 V79 Q8 12 75 12Z"/>
+    <path id="visor" d="M67 62 Q128 54 189 62 C208 65 218 75 220 96 L222 125 C224 150 211 164 189 164 H168 Q154 164 142 154 Q128 142 114 154 Q102 164 88 164 H67 C45 164 32 150 34 125 L36 96 C38 75 48 65 67 62Z"/>
+  </defs>
+  <use href="#shape" fill="#40209a" transform="translate(0 6)"/>
+  <use href="#shape" fill="url(#bubble)" stroke="url(#rim)" stroke-width="4"/>
+  <use href="#visor" fill="#4a21b2" stroke="#4a21b2" stroke-width="10" transform="translate(0 8)"/>
+  <use href="#visor" fill="url(#lens)" stroke="#fff" stroke-width="12"/>
+  <path d="M55 115 L56 96 Q57 82 71 81 L128 78 Q84 88 55 115Z" fill="#fff" opacity=".14"/>
+  <path d="M86 96 V122 M170 96 V122" fill="none" stroke="#69ffeb" stroke-width="22" stroke-linecap="round"/>
+</svg>

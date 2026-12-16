@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ChatAvi Relay</AssemblyName>
+    <RootNamespace>ChatAvi</RootNamespace>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <UseWinUI>true</UseWinUI>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Relay.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Keep build settings, nested projects and published output out of the WinUI bundle. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Directory.Build.targets;Core/**;Tests/**;Builds/**;artifacts/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- Ordinary local publishes never receive update metadata, including Release builds. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RelayRepository)' != '' and '$(RelayBuild)' != '' and '$(PublishSingleFile)' == 'true'">
+    <InformationalVersion>1.0.0-relay.$(RelayBuild)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RelayUpdates>true</RelayUpdates>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RelayUpdates)' == 'true'">
+    <AssemblyMetadata Include="RelayRepository" Value="$(RelayRepository)" />
+    <AssemblyMetadata Include="RelayBuild" Value="$(RelayBuild)" />
+  </ItemGroup>
+
+  <!-- WinUI generates different native DLL paths for bundled and loose executables. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <!-- WinUI needs MSIX tooling for bundling. Enabling it for local builds makes Rider try UWP deployment. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- WinUI loads its native files, XAML and icon from the extraction folder. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">bin\</BaseOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\singlefile\</IntermediateOutputPath>
+    <OutputPath>$(BaseOutputPath)$(Configuration)\singlefile\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Core/ChatRelay.Core.csproj" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Relay.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The self-contained SDK adds linked runtime files during target execution.
+       Keep these out of Rider's project tree while preserving all build and publish inputs. -->
+  <Target Name="HideWindowsAppSdkRuntimeLinks"
+          AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          Condition="'$(DesignTimeBuild)' == 'true'">
+    <ItemGroup>
+      <None Remove="@(MicrosoftWindowsAppSDKFiles)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ChatRelay.csproj" />
+  <Project Path="Core/ChatRelay.Core.csproj" />
+  <Project Path="Tests/RelayTests.csproj" />
+</Solution>

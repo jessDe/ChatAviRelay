@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ChatAvi viewer reader tests</title>
+<h1>ChatAvi viewer reader tests</h1>
+<pre id="result">Running…</pre>
+<script type="module">
+const output = document.getElementById("result");
+const cases = {
+    Fansly: `<app-chat-room><app-chat-room-message data-message-id="row1">
+        <div class="message-wrapper"><div class="message-content">
+            <div class="message-time">12:34</div><app-account-username><a class="username-wrapper" href="/alex"><span class="display-name">Alex</span></a></app-account-username> :
+            <span class="message-text">Hello <img alt="Kappa"></span><a href="/example"> world</a>
+        </div></div></app-chat-room-message></app-chat-room>`,
+    Kick: '<div data-index="1"><div class="chat-entry"><button class="font-bold">Alex</button><span>:</span><span>Hello <img alt="Kappa"> world</span></div></div>',
+    YouTube: '<yt-live-chat-text-message-renderer id="row1"><span id="author-name">Alex</span><span id="message">Hello <img alt="Kappa"> world</span></yt-live-chat-text-message-renderer>',
+    TikTok: '<div data-e2e="chat-message"><div><span data-e2e="message-owner-name">Alex</span></div><span>Hello <img alt="Kappa"> world</span></div>'
+};
+async function load(file) {
+    const response = await fetch("../Core/Sources/" + file + ".js");
+    if (!response.ok) throw Error("Could not read " + file);
+    return response.text();
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const check = (condition, name) => { if (!condition) throw Error(name); };
+try {
+    output.textContent = "";
+    const reader = await load("Reader");
+    for (const [platform, markup] of Object.entries(cases)) {
+        const frame = document.body.appendChild(document.createElement("iframe"));
+        frame.hidden = true;
+        const doc = frame.contentDocument;
+        doc.body.innerHTML = markup;
+        // Run the two local files in an isolated document, just like ExecuteScriptAsync.
+        const drain = frame.contentWindow.Function("return (" + reader + ")(" + await load(platform) + ")");
+        const first = drain();
+        check(first.state === "ready" && first.rows.length === 1, platform + " initial count");
+        const row = first.rows[0];
+        check(row.name === "Alex" && row.parts.map(part => part.text).join("").trim() === "Hello Kappa world", platform + " text and emote");
+        check(drain().rows.length === 0, platform + " replay");
+        doc.body.insertAdjacentHTML("beforeend", markup.replace("row1", "row2").replace("Alex", "Bobby"));
+        await tick();
+        const next = drain().rows;
+        check(next.length === 1 && next[0].name === "Bobby", platform + " new post");
+        if (platform === "Fansly") {
+            check(row.user === "alex", "Fansly username");
+            const insert = id => {
+                doc.body.insertAdjacentHTML("beforeend", markup.replace("row1", id));
+                return doc.body.lastElementChild.querySelector(".message-content");
+            };
+            const privateRow = insert("private");
+            await tick();
+            privateRow.insertAdjacentHTML("afterbegin", '<span class="private-badge"></span>');
+            insert("host-only").insertAdjacentHTML("afterbegin", '<div class="tooltip"><i class="fa-user-secret"></i></div>');
+            doc.body.insertAdjacentHTML("beforeend", markup.replaceAll("app-chat-room>", "app-inbox>"));
+            await tick();
+            check(drain().rows.length === 0, "Fansly private, host-only and inbox rows");
+            const publicRow = insert("public");
+            publicRow.querySelector("app-account-username").outerHTML = '<span appAccountCard>Robin</span>';
+            publicRow.querySelector("a").insertAdjacentHTML("beforebegin", "<br>");
+            await tick();
+            const publicPosts = drain().rows;
+            check(publicPosts.length === 1 && publicPosts[0].name === "Robin" &&
+                publicPosts[0].parts.map(p=>p.text).join("") === "Hello Kappa\n world", "Fansly plain name and multiline");
+            publicRow.innerHTML = '<span class="deleted-message">Message deleted</span>';
+            await tick();
+            const deletion = drain().rows;
+            check(deletion.length === 1 && deletion[0].deleted && deletion[0].id === "public", "Fansly deletion");
+            doc.body.appendChild(doc.createElement("app-age-gate-modal"));
+            insert("gated");
+            await tick();
+            const gated = drain();
+            check(gated.state === "action" && gated.rows.length === 0, "Fansly consent prompt");
+            doc.querySelector("app-age-gate-modal").remove();
+        }
+        if (platform === "YouTube") {
+            doc.getElementById("row1").setAttribute("is-deleted", "");
+            await tick();
+            const deletion = drain().rows;
+            check(deletion.length === 1 && deletion[0].deleted && deletion[0].id === row.id, "YouTube deletion");
+        }
+        doc.body.replaceChildren();
+        await tick();
+        check(drain().rows.length === 0, platform + " scroll out");
+        frame.remove();
+        output.textContent += platform + " passed\n";
+    }
+    output.dataset.status = "passed";
+} catch (error) {
+    output.textContent += "Failed. " + error;
+    output.dataset.status = "failed";
+}
+</script>
